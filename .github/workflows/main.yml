@@ -12,7 +12,6 @@ jobs:
     permissions:
       contents: write
     steps:
-      # Step 1: Free up disk space (Crucial for 8GB files)
       - name: Maximize Build Space
         uses: easimon/maximize-build-space@master
         with:
@@ -27,39 +26,39 @@ jobs:
       - name: Checkout Repository
         uses: actions/checkout@v3
 
-      # Step 2: Install the Google Drive downloader
       - name: Set up Python and gdown
         run: |
-          pip install gdown
+          python3 -m pip install --upgrade pip
+          python3 -m pip install gdown
 
-      # Step 3: Download, Split, and Clean up
       - name: Process File
         run: |
           echo "Starting download..."
-          # Download with fuzzy logic to handle various link formats
-          gdown "${{ inputs.drive_link }}" -O huge_file.bin --fuzzy
+          # Using the standard gdown command without the problematic --fuzzy flag
+          # It will now attempt to extract the ID automatically
+          gdown "${{ inputs.drive_link }}" -O huge_file.bin --remaining-ok
           
+          if [ ! -f huge_file.bin ]; then
+            echo "Error: File was not downloaded. Check your link permissions."
+            exit 1
+          fi
+
           echo "Download complete. Splitting file..."
-          # Split into 95MB chunks (safe margin below 100MB)
-          # Suffix will be numeric (e.g., part_00, part_01)
           split -b 95M -d huge_file.bin part_
           
-          echo "Splitting complete. Deleting original file to save space..."
+          echo "Cleaning up..."
           rm huge_file.bin
 
-      # Step 4: Push chunks to GitHub
       - name: Commit and Push
         run: |
           git config --global user.email "action@github.com"
           git config --global user.name "GitHub Action"
           git config --global http.postBuffer 524288000
           
-          # Add all split parts
           git add part_*
           git commit -m "Upload file chunks"
           git push
 
-      # Step 5: Output the direct links
       - name: ✅ Get Your Links
         run: |
           echo "========================================"
